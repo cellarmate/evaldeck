@@ -1,0 +1,39 @@
+{
+  "id": "consume_wine_simple_001",
+  "suite": "wine-management",
+  "description": "Record consumption of a wine from the cellar",
+  "metadata": {
+    "difficulty": "easy",
+    "tags": [
+      "wine",
+      "consume",
+      "cellar"
+    ],
+    "source_files": [
+      "/Users/sgrapevine/Repos/evaldeck/cm/mobile/src/services/openai-secure.ts"
+    ]
+  },
+  "turns": [
+    {
+      "role": "user",
+      "content": "I opened my 2019 Opus One last night"
+    },
+    {
+      "role": "assistant_expected",
+      "actions": [
+        {
+          "type": "tool_call",
+          "tool": "consumeWine",
+          "arguments": {
+            "wine_id": 123,
+            "quantity": 1
+          }
+        },
+        {
+          "type": "expectation",
+          "expectation": "Confirm the consumption was logged and ask for tasting notes or rating, e.g., 'I've logged your Opus One consumption. How did you enjoy it?'"
+        }
+      ]
+    }
+  ]
+}

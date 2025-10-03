@@ -1,0 +1,38 @@
+{
+  "id": "user_001",
+  "name": "Sarah Thompson",
+  "email": "sarah@example.com",
+  "preferences": {
+    "favorite_types": [
+      "Red",
+      "Rosé"
+    ],
+    "favorite_regions": [
+      "Napa Valley",
+      "Provence"
+    ],
+    "favorite_grapes": [
+      "Cabernet Sauvignon",
+      "Pinot Noir"
+    ],
+    "price_range": {
+      "min": 20,
+      "max": 400
+    }
+  },
+  "taste_profile": {
+    "sweetness": 2,
+    "acidity": 7,
+    "tannin": 8,
+    "body": 7,
+    "alcohol": 6
+  },
+  "stats": {
+    "wines_in_cellar": 18,
+    "wines_consumed": 42,
+    "total_spent": 5240,
+    "avg_rating": 4.3
+  },
+  "cellar_capacity": 100,
+  "created_at": "2022-01-10"
+}

@@ -1,0 +1,64 @@
+{
+  "id": "add_multiple_wines_003",
+  "suite": "wine-management",
+  "description": "Add multiple wines to cellar in one request",
+  "metadata": {
+    "difficulty": "medium",
+    "tags": [
+      "wine",
+      "cellar",
+      "add",
+      "batch"
+    ],
+    "source_files": [
+      "/Users/sgrapevine/Repos/evaldeck/cm/mobile/src/services/openai-secure.ts"
+    ]
+  },
+  "turns": [
+    {
+      "role": "user",
+      "content": "I went to the wine shop and bought 3 bottles: a 2020 Caymus Cabernet, a 2022 Whispering Angel Rosé, and a 2021 Cakebread Chardonnay. I paid $80, $25, and $45 respectively."
+    },
+    {
+      "role": "assistant_expected",
+      "actions": [
+        {
+          "type": "tool_call",
+          "tool": "addMultipleWinesToCellar",
+          "arguments": {
+            "wines": [
+              {
+                "producer": "Caymus Vineyards",
+                "wine_name": "Cabernet Sauvignon",
+                "vintage": 2020,
+                "type": "Red",
+                "price": 80,
+                "quantity": 1
+              },
+              {
+                "producer": "Château d'Esclans",
+                "wine_name": "Whispering Angel",
+                "vintage": 2022,
+                "type": "Rosé",
+                "price": 25,
+                "quantity": 1
+              },
+              {
+                "producer": "Cakebread Cellars",
+                "wine_name": "Chardonnay",
+                "vintage": 2021,
+                "type": "White",
+                "price": 45,
+                "quantity": 1
+              }
+            ]
+          }
+        },
+        {
+          "type": "expectation",
+          "expectation": "Confirm all three wines have been added and provide a summary."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "acquisitions": [
+    {
+      "id": "a001",
+      "wine_id": 2,
+      "wine_name": "2020 Caymus Cabernet Sauvignon",
+      "quantity": 3,
+      "price": 80,
+      "total": 240,
+      "purchase_date": "2023-11-20",
+      "source": "Total Wine & More"
+    },
+    {
+      "id": "a002",
+      "wine_id": 6,
+      "wine_name": "2018 Ridge Monte Bello",
+      "quantity": 1,
+      "price": 220,
+      "total": 220,
+      "purchase_date": "2023-10-05",
+      "source": "K&L Wine Merchants"
+    }
+  ],
+  "stats": {
+    "total_acquisitions": 23,
+    "total_spent": 5240,
+    "avg_bottle_price": 87,
+    "favorite_source": "Total Wine & More"
+  }
+}

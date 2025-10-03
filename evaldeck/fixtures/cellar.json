@@ -1,0 +1,129 @@
+{
+  "wines": [
+    {
+      "id": 1,
+      "producer": "Opus One Winery",
+      "wine_name": "Cabernet Sauvignon",
+      "vintage": 2019,
+      "type": "Red",
+      "region": "Napa Valley",
+      "country": "United States",
+      "quantity": 2,
+      "price": 350,
+      "msrp": 375,
+      "purchase_date": "2023-01-15",
+      "storage_location": "Rack A, Shelf 2"
+    },
+    {
+      "id": 2,
+      "producer": "Caymus Vineyards",
+      "wine_name": "Cabernet Sauvignon",
+      "vintage": 2020,
+      "type": "Red",
+      "region": "Napa Valley",
+      "country": "United States",
+      "quantity": 3,
+      "price": 80,
+      "msrp": 85,
+      "purchase_date": "2023-06-10",
+      "storage_location": "Rack B, Shelf 1"
+    },
+    {
+      "id": 3,
+      "producer": "Château d'Esclans",
+      "wine_name": "Whispering Angel",
+      "vintage": 2022,
+      "type": "Rosé",
+      "region": "Provence",
+      "country": "France",
+      "quantity": 4,
+      "price": 25,
+      "msrp": 28,
+      "purchase_date": "2023-07-22",
+      "storage_location": "Rack C, Shelf 3"
+    },
+    {
+      "id": 4,
+      "producer": "Cakebread Cellars",
+      "wine_name": "Chardonnay",
+      "vintage": 2021,
+      "type": "White",
+      "region": "Napa Valley",
+      "country": "United States",
+      "quantity": 2,
+      "price": 45,
+      "msrp": 48,
+      "purchase_date": "2023-08-05",
+      "storage_location": "Rack A, Shelf 1"
+    },
+    {
+      "id": 5,
+      "producer": "Domaine Serene",
+      "wine_name": "Pinot Noir",
+      "vintage": 2020,
+      "type": "Red",
+      "region": "Oregon",
+      "country": "United States",
+      "quantity": 1,
+      "price": 60,
+      "msrp": 65,
+      "purchase_date": "2023-09-12",
+      "storage_location": "Rack B, Shelf 2"
+    },
+    {
+      "id": 6,
+      "producer": "Ridge Vineyards",
+      "wine_name": "Monte Bello",
+      "vintage": 2018,
+      "type": "Red",
+      "region": "Santa Cruz Mountains",
+      "country": "United States",
+      "quantity": 1,
+      "price": 220,
+      "msrp": 240,
+      "purchase_date": "2022-12-20",
+      "storage_location": "Rack A, Shelf 3"
+    },
+    {
+      "id": 7,
+      "producer": "Stag's Leap Wine Cellars",
+      "wine_name": "Artemis Cabernet Sauvignon",
+      "vintage": 2020,
+      "type": "Red",
+      "region": "Napa Valley",
+      "country": "United States",
+      "quantity": 3,
+      "price": 55,
+      "msrp": 58,
+      "purchase_date": "2023-03-18",
+      "storage_location": "Rack C, Shelf 1"
+    },
+    {
+      "id": 8,
+      "producer": "La Crema",
+      "wine_name": "Chardonnay",
+      "vintage": 2021,
+      "type": "White",
+      "region": "Sonoma Coast",
+      "country": "United States",
+      "quantity": 2,
+      "price": 28,
+      "msrp": 30,
+      "purchase_date": "2023-05-25",
+      "storage_location": "Rack B, Shelf 3"
+    }
+  ],
+  "summary": {
+    "total_bottles": 18,
+    "total_value": 2385,
+    "by_type": {
+      "Red": 12,
+      "White": 4,
+      "Rosé": 4
+    },
+    "by_country": {
+      "United States": 16,
+      "France": 4
+    }
+  }
+}

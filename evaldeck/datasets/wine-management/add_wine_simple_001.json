@@ -1,0 +1,47 @@
+{
+  "id": "add_wine_simple_001",
+  "suite": "wine-management",
+  "description": "Add a single bottle to cellar with basic information",
+  "metadata": {
+    "difficulty": "easy",
+    "tags": [
+      "wine",
+      "cellar",
+      "add",
+      "basic"
+    ],
+    "source_files": [
+      "/Users/sgrapevine/Repos/evaldeck/cm/mobile/src/services/openai-secure.ts"
+    ]
+  },
+  "turns": [
+    {
+      "role": "user",
+      "content": "I just bought a 2019 Opus One Cabernet Sauvignon for $350. Can you add it to my cellar?"
+    },
+    {
+      "role": "assistant_expected",
+      "actions": [
+        {
+          "type": "tool_call",
+          "tool": "addWineToCellar",
+          "arguments": {
+            "producer": "Opus One Winery",
+            "wine_name": "Cabernet Sauvignon",
+            "vintage": 2019,
+            "type": "Red",
+            "region": "Napa Valley",
+            "country": "United States",
+            "quantity": 1,
+            "msrp": 350,
+            "price": 350
+          }
+        },
+        {
+          "type": "expectation",
+          "expectation": "Confirm the wine has been added to the cellar and provide a friendly acknowledgment, e.g., 'Added the 2019 Opus One to your cellar!'"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "consumptions": [
+    {
+      "id": "c001",
+      "wine_id": 1,
+      "wine_name": "2019 Opus One Cabernet Sauvignon",
+      "quantity": 1,
+      "consumed_date": "2023-12-25",
+      "occasion": "Christmas dinner",
+      "rating": 5,
+      "tasting_notes": "Exceptional. Rich, velvety, with notes of blackcurrant and cedar. Perfect with prime rib.",
+      "pairing": "Prime rib roast"
+    },
+    {
+      "id": "c002",
+      "wine_id": 2,
+      "wine_name": "2020 Caymus Cabernet Sauvignon",
+      "quantity": 1,
+      "consumed_date": "2024-01-15",
+      "occasion": "Dinner party",
+      "rating": 4.5,
+      "tasting_notes": "Bold and fruit-forward. Dark cherry, vanilla, smooth finish.",
+      "pairing": "Grilled ribeye steak"
+    },
+    {
+      "id": "c003",
+      "wine_id": 3,
+      "wine_name": "2022 Whispering Angel Rosé",
+      "quantity": 1,
+      "consumed_date": "2024-02-14",
+      "occasion": "Valentine's Day",
+      "rating": 4,
+      "tasting_notes": "Light, crisp, refreshing. Strawberry and citrus notes. Perfect for romantic dinner.",
+      "pairing": "Grilled salmon"
+    }
+  ],
+  "stats": {
+    "total_consumed": 42,
+    "avg_rating": 4.3,
+    "favorite_pairing": "Steak",
+    "most_consumed_type": "Red"
+  }
+}

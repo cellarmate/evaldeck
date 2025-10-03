@@ -1,0 +1,42 @@
+{
+  "id": "consume_external_wine_003",
+  "suite": "wine-management",
+  "description": "Record tasting of a wine not from the cellar (e.g., at restaurant)",
+  "metadata": {
+    "difficulty": "medium",
+    "tags": [
+      "wine",
+      "consume",
+      "external",
+      "restaurant"
+    ],
+    "source_files": [
+      "/Users/sgrapevine/Repos/evaldeck/cm/mobile/src/services/openai-secure.ts"
+    ]
+  },
+  "turns": [
+    {
+      "role": "user",
+      "content": "Had a glass of 2020 Domaine Serene Pinot Noir at the restaurant tonight. Really enjoyed it!"
+    },
+    {
+      "role": "assistant_expected",
+      "actions": [
+        {
+          "type": "tool_call",
+          "tool": "consumeExternalWine",
+          "arguments": {
+            "producer": "Domaine Serene",
+            "wine_name": "Pinot Noir",
+            "vintage": 2020,
+            "type": "Red"
+          }
+        },
+        {
+          "type": "expectation",
+          "expectation": "Record the external consumption and ask for more details about the experience, e.g., 'Glad you enjoyed it! Would you like to add tasting notes?'"
+        }
+      ]
+    }
+  ]
+}
