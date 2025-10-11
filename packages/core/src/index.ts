@@ -4,6 +4,7 @@ export * from './types.js';
 // Core modules
 export { RepoScanner } from './scanner.js';
 export { RepoScannerV2 } from './scanner-v2.js';
+export { UltimateScanner } from './ultimate-scanner.js';
 export { ScenarioGenerator } from './scenario-generator.js';
 export { LLMScenarioGenerator } from './llm-scenario-generator.js';
 export { FixtureGenerator } from './fixture-generator.js';

@@ -115,7 +115,12 @@ export class RepoScannerV2 {
     const tools = Array.from(toolsMap.values());
     console.log(`✅ Found ${prompts.length} LLM prompts, ${tools.length} unique LLM tools`);
 
-    return { prompts, tools, fixtures: [] };
+    return {
+      prompts,
+      tools,
+      contextBuilders: [],
+      fixtures: []
+    };
   }
 
   private async findFiles(): Promise<string[]> {

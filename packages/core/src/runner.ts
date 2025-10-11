@@ -21,6 +21,7 @@ export interface RunnerOptions {
   judgeModel?: string;
   apiKey?: string;
   fixtures?: Record<string, any>;
+  fixturesPosition?: 'before' | 'after';
 }
 
 export class ScenarioRunner {
@@ -118,12 +119,15 @@ export class ScenarioRunner {
       console.log(`[Runner] Using fixtures for scenario ${scenario.id}:`, Object.keys(fixtures));
       const contextBuilder = new FixtureContextBuilder(fixtures);
       const userContext = contextBuilder.buildFullContext();
+      const fixturesPosition = this.options.fixturesPosition || 'after';
       finalSystemPrompt = contextBuilder.buildCacheOptimizedPrompt(
         finalSystemPrompt,
         userContext,
-        null
+        null,
+        fixturesPosition
       );
       console.log(`[Runner] System prompt length after context: ${finalSystemPrompt.length} chars`);
+      console.log(`[Runner] Fixtures injected ${fixturesPosition} system prompt`);
     } else {
       console.log(`[Runner] No fixtures provided for scenario ${scenario.id}`);
     }

@@ -1,12 +1,18 @@
 import { useStore } from '../store';
-import { Search, Plus, Clock } from 'lucide-react';
+import { Search, Clock, Sparkles, PlayCircle, CheckSquare, Square } from 'lucide-react';
 import { useState, useMemo } from 'react';
 
-export function Sidebar() {
-  const { scenarios, selectedScenario, selectScenario, createBlankScenario } = useStore();
+interface SidebarProps {
+  onOpenBuilder: () => void;
+}
+
+export function Sidebar({ onOpenBuilder }: SidebarProps) {
+  const { scenarios, selectedScenario, selectScenario, runScenario } = useStore();
   const [search, setSearch] = useState('');
   const [selectedSuite, setSelectedSuite] = useState<string>('');
   const [selectedTag, setSelectedTag] = useState<string>('');
+  const [selectedScenarios, setSelectedScenarios] = useState<Set<string>>(new Set());
+  const [isRunning, setIsRunning] = useState(false);
 
   // Get unique suites and tags
   const suites = useMemo(() => {
@@ -28,17 +34,45 @@ export function Sidebar() {
     return matchesSearch && matchesSuite && matchesTag;
   });
 
-  const getDifficultyColor = (difficulty?: string) => {
-    switch (difficulty) {
-      case 'easy': return 'bg-green-500/20 text-green-400';
-      case 'medium': return 'bg-yellow-500/20 text-yellow-400';
-      case 'hard': return 'bg-red-500/20 text-red-400';
-      default: return 'bg-slate-500/20 text-slate-400';
+  const toggleScenario = (id: string) => {
+    setSelectedScenarios(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleAll = () => {
+    if (selectedScenarios.size === filteredScenarios.length) {
+      setSelectedScenarios(new Set());
+    } else {
+      setSelectedScenarios(new Set(filteredScenarios.map(s => s.id)));
+    }
+  };
+
+  const handleRunSelected = async () => {
+    if (selectedScenarios.size === 0) return;
+
+    setIsRunning(true);
+    try {
+      // Run scenarios in parallel
+      await Promise.all(
+        Array.from(selectedScenarios).map(id => runScenario(id))
+      );
+    } catch (error) {
+      console.error('Failed to run scenarios:', error);
+    } finally {
+      setIsRunning(false);
+      setSelectedScenarios(new Set());
     }
   };
 
   return (
-    <div className="w-80 bg-slate-800 border-r border-slate-700 flex flex-col">
+    <div className="w-[420px] bg-slate-800 border-r border-slate-700 flex flex-col">
       {/* Search and Filters */}
       <div className="p-4 border-b border-slate-700 space-y-3">
         <div className="relative">
@@ -79,6 +113,30 @@ export function Sidebar() {
             </option>
           ))}
         </select>
+
+        {/* Bulk Actions */}
+        {filteredScenarios.length > 0 && (
+          <div className="flex gap-2 pt-2 border-t border-slate-700">
+            <button
+              onClick={toggleAll}
+              className="flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-sm rounded transition-colors flex-1"
+            >
+              {selectedScenarios.size === filteredScenarios.length ? (
+                <><CheckSquare size={16} /> Deselect All</>
+              ) : (
+                <><Square size={16} /> Select All</>
+              )}
+            </button>
+            <button
+              onClick={handleRunSelected}
+              disabled={selectedScenarios.size === 0 || isRunning}
+              className="flex items-center gap-2 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-1"
+            >
+              <PlayCircle size={16} />
+              {isRunning ? 'Running...' : `Run ${selectedScenarios.size || ''}`}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Scenario List */}
@@ -87,46 +145,62 @@ export function Sidebar() {
           <div className="p-8 text-center text-slate-400">
             <Clock size={48} className="mx-auto mb-4 opacity-50" />
             <p className="text-sm">No scenarios found</p>
-            <p className="text-xs mt-2">Run <code className="px-2 py-1 bg-slate-900 rounded">npx evaldeck init</code> to generate</p>
+            <p className="text-xs mt-2">Run <code className="px-2 py-1 bg-slate-900 rounded">npx evaldeck scan</code> to generate</p>
           </div>
         ) : (
-          filteredScenarios.map(scenario => (
-            <button
-              key={scenario.id}
-              onClick={() => selectScenario(scenario.id)}
-              className={`w-full text-left px-4 py-3 border-b border-slate-700 hover:bg-slate-700/50 transition-colors ${
-                selectedScenario?.id === scenario.id ? 'bg-slate-700' : ''
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-medium text-white text-sm truncate">{scenario.id}</h3>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">{scenario.description}</p>
+          filteredScenarios.map(scenario => {
+            const isSelected = selectedScenarios.has(scenario.id);
+            const isActive = selectedScenario?.id === scenario.id;
 
-                  <div className="flex gap-2 mt-2">
-                    {scenario.metadata?.difficulty && (
-                      <span className={`text-xs px-2 py-0.5 rounded ${getDifficultyColor(scenario.metadata.difficulty)}`}>
-                        {scenario.metadata.difficulty}
+            return (
+              <div
+                key={scenario.id}
+                className={`w-full border-b border-slate-700 transition-colors ${
+                  isActive ? 'bg-slate-700' : 'hover:bg-slate-700/50'
+                }`}
+              >
+                <div className="flex items-start gap-3 px-4 py-3">
+                  {/* Checkbox */}
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggleScenario(scenario.id)}
+                    className="mt-1 w-4 h-4 rounded border-slate-600 bg-slate-800 text-violet-600 focus:ring-violet-500 focus:ring-offset-slate-900 cursor-pointer"
+                  />
+
+                  {/* Content - clickable to select */}
+                  <button
+                    onClick={() => selectScenario(scenario.id)}
+                    className="flex-1 text-left min-w-0"
+                  >
+                    <h3 className="font-medium text-white text-sm truncate">{scenario.id}</h3>
+                    <p className="text-xs text-slate-400 mt-1 line-clamp-2">{scenario.description}</p>
+
+                    <div className="flex gap-2 mt-2 flex-wrap">
+                      <span className="text-xs px-2 py-0.5 rounded bg-slate-600 text-slate-300">
+                        {scenario.suite}
                       </span>
-                    )}
-                    <span className="text-xs px-2 py-0.5 rounded bg-slate-600 text-slate-300">
-                      {scenario.suite}
-                    </span>
-                  </div>
+                      {scenario.metadata?.tags && scenario.metadata.tags.slice(0, 2).map(tag => (
+                        <span key={tag} className="text-xs px-2 py-0.5 rounded bg-violet-500/20 text-violet-300">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
                 </div>
               </div>
-            </button>
-          ))
+            );
+          })
         )}
       </div>
 
       {/* Footer */}
       <div className="p-4 border-t border-slate-700">
         <button
-          onClick={() => createBlankScenario()}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
+          onClick={onOpenBuilder}
+          className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white rounded-lg transition-all shadow-lg shadow-violet-500/50 font-medium"
         >
-          <Plus size={18} />
+          <Sparkles size={18} />
           New Scenario
         </button>
       </div>

@@ -5,6 +5,9 @@
   "bin": {
     "evaldeck": "./dist/cli.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
@@ -22,5 +25,15 @@
     "@types/node": "^22.10.2",
     "@types/prompts": "^2.4.9",
     "typescript": "^5.7.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/evaldeck/evaldeck.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/evaldeck/evaldeck/issues"
+  },
+  "homepage": "https://evaldeck.dev",
+  "license": "MIT"
 }

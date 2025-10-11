@@ -63,34 +63,51 @@ export class FixtureContextBuilder {
 
   /**
    * Build cache-optimized prompt structure
+   * @param fixturesPosition - 'before' to add fixtures before system prompt, 'after' to add after (default: 'after')
    */
-  buildCacheOptimizedPrompt(systemPrompt: string, userContext: any, sessionContext?: string | null): string {
+  buildCacheOptimizedPrompt(
+    systemPrompt: string,
+    userContext: any,
+    sessionContext?: string | null,
+    fixturesPosition: 'before' | 'after' = 'after'
+  ): string {
     const parts: string[] = [];
 
-    // PART 1: STATIC CONTENT (system prompt)
-    parts.push(systemPrompt);
+    // Build fixture context sections
+    const fixtureContextParts: string[] = [];
 
-    // PART 2: SEMI-STATIC CONTENT (taste profile)
+    // SEMI-STATIC CONTENT (taste profile)
     if (userContext?.raw?.taste) {
       const tasteSection = this.formatTasteProfileForCache(userContext.raw.taste);
       if (tasteSection) {
-        parts.push('\n\n### USER TASTE PROFILE (Semi-Static):\n' + tasteSection);
+        fixtureContextParts.push('\n\n### USER TASTE PROFILE (Semi-Static):\n' + tasteSection);
       }
     }
 
-    // PART 3: DYNAMIC CONTENT (cellar data)
+    // DYNAMIC CONTENT (cellar data)
     if (userContext?.structured) {
-      parts.push('\n\n### CURRENT WINE COLLECTION (Dynamic):\n' + userContext.structured);
+      fixtureContextParts.push('\n\n### CURRENT WINE COLLECTION (Dynamic):\n' + userContext.structured);
     }
 
     // User narrative
     if (userContext?.narrative) {
-      parts.push('\n\n### USER CONTEXT (Dynamic):\n' + userContext.narrative);
+      fixtureContextParts.push('\n\n### USER CONTEXT (Dynamic):\n' + userContext.narrative);
     }
 
     // Session context
     if (sessionContext) {
-      parts.push('\n\n### SESSION CONTEXT (Most Dynamic):\n' + sessionContext);
+      fixtureContextParts.push('\n\n### SESSION CONTEXT (Most Dynamic):\n' + sessionContext);
+    }
+
+    // Assemble final prompt based on position preference
+    if (fixturesPosition === 'before') {
+      // Fixtures BEFORE system prompt
+      parts.push(...fixtureContextParts);
+      parts.push('\n\n### SYSTEM INSTRUCTIONS:\n' + systemPrompt);
+    } else {
+      // Fixtures AFTER system prompt (default)
+      parts.push(systemPrompt);
+      parts.push(...fixtureContextParts);
     }
 
     return parts.join('');

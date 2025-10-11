@@ -130,7 +130,7 @@ Generate 3-5 scenarios now:`;
 
     const promptContext = this.scanResults.prompts
       .slice(0, 2)
-      .map(p => p.content.substring(0, 300))
+      .map(p => p.content ? p.content.substring(0, 300) : 'No content')
       .join('\n\n');
 
     return `The assistant uses these system prompts:\n${promptContext}...`;

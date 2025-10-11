@@ -1,0 +1,12 @@
+{
+  "customerProfile": {
+    "name": "Sample Customer",
+    "membershipLevel": "founding",
+    "preferences": {
+      "style": "medium-bodied reds",
+      "avoid": [
+        "overly oaked whites"
+      ]
+    }
+  }
+}

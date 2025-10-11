@@ -2,11 +2,13 @@ export interface ToolCallAction {
   type: 'tool_call';
   tool: string;
   arguments: Record<string, any>;
+  description?: string;
 }
 
 export interface ExpectationAction {
   type: 'expectation';
   expectation: string;
+  description?: string;
 }
 
 export type Action = ToolCallAction | ExpectationAction;
@@ -28,11 +30,13 @@ export interface Scenario {
   suite: string;
   description: string;
   metadata?: {
-    difficulty?: 'easy' | 'medium' | 'hard';
     tags?: string[];
     context_fixture?: string;
     source_files?: string[];
     promptId?: string;
+    selectedFixtures?: string[];
+    fixturesPosition?: 'before' | 'after';
+    testModel?: string;
   };
   turns: Turn[];
 }
@@ -108,6 +112,7 @@ export interface PromptMetadata {
   type: 'template' | 'system' | 'function';
   content: string;
   rawContent?: string;
+  selectionId?: string;
   requiredTools?: string[];
   contextHints?: {
     fileName?: string;
@@ -134,4 +139,10 @@ export interface ScanResult {
   prompts: PromptMetadata[];
   tools: ToolMetadata[];
   fixtures: string[];
+}
+
+export interface FixtureItem {
+  name: string;
+  path: string;
+  data?: any;
 }

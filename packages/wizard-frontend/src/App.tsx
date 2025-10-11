@@ -7,17 +7,24 @@ import { Settings } from './components/Settings';
 import { PromptLibrary } from './components/PromptLibrary';
 import { ToolLibrary } from './components/ToolLibrary';
 import { FixturesLibrary } from './components/FixturesLibrary';
-import { FileText, BarChart3, Settings as SettingsIcon, MessageSquare, Wrench, Database } from 'lucide-react';
+import { ScenarioBuilderModal } from './components/ScenarioBuilderModal';
+import { ScannerModal } from './components/ScannerModal';
+import { FileText, BarChart3, Settings as SettingsIcon, MessageSquare, Wrench, Database, Scan } from 'lucide-react';
 
 type View = 'dashboard' | 'scenarios' | 'prompts' | 'tools' | 'fixtures' | 'settings';
 
 export default function App() {
   const [view, setView] = useState<View>('dashboard');
-  const { fetchScenarios, fetchResults } = useStore();
+  const [showBuilderModal, setShowBuilderModal] = useState(false);
+  const [showScannerModal, setShowScannerModal] = useState(false);
+  const { fetchScenarios, fetchResults, fetchPrompts, fetchTools, fetchFixtures, createScenario } = useStore();
 
   useEffect(() => {
     fetchScenarios();
     fetchResults();
+    fetchPrompts();
+    fetchTools();
+    fetchFixtures();
   }, []);
 
   return (
@@ -39,6 +46,13 @@ export default function App() {
           </div>
 
           <div className="flex gap-2">
+            <button
+              onClick={() => setShowScannerModal(true)}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-lg transition-all font-medium bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg shadow-emerald-500/50"
+            >
+              <Scan size={18} />
+              Scan Project
+            </button>
             <button
               onClick={() => setView('dashboard')}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-lg transition-all font-medium ${
@@ -123,11 +137,34 @@ export default function App() {
           <Settings />
         ) : (
           <>
-            <Sidebar />
+            <Sidebar onOpenBuilder={() => setShowBuilderModal(true)} />
             <ScenarioEditor />
           </>
         )}
       </div>
+
+      {/* Scenario Builder Modal */}
+      <ScenarioBuilderModal
+        isOpen={showBuilderModal}
+        onClose={() => setShowBuilderModal(false)}
+        onSave={async (scenario) => {
+          await createScenario(scenario);
+          setShowBuilderModal(false);
+        }}
+      />
+
+      {/* Scanner Modal */}
+      <ScannerModal
+        isOpen={showScannerModal}
+        onClose={() => setShowScannerModal(false)}
+        onComplete={() => {
+          setShowScannerModal(false);
+          fetchScenarios();
+          fetchPrompts();
+          fetchTools();
+          fetchFixtures();
+        }}
+      />
     </div>
   );
 }

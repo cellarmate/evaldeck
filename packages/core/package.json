@@ -4,6 +4,9 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "import": "./dist/index.js",
@@ -17,20 +20,34 @@
     "test": "tsx --test test/scanner.test.ts"
   },
   "dependencies": {
-    "openai": "^4.72.0",
     "@anthropic-ai/sdk": "^0.32.1",
-    "@google/generative-ai": "^0.21.0",
-    "zod": "^3.23.8",
-    "glob": "^11.0.0",
     "@babel/parser": "^7.26.3",
     "@babel/traverse": "^7.26.5",
+    "@google/generative-ai": "^0.21.0",
+    "dotenv": "^16.4.7",
+    "glob": "^11.0.0",
+    "openai": "^4.72.0",
+    "prompts": "^2.4.2",
     "yaml": "^2.6.1",
-    "dotenv": "^16.4.7"
+    "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@babel/types": "^7.28.4",
+    "@types/babel__core": "^7.20.5",
     "@types/babel__traverse": "^7.20.6",
     "@types/node": "^22.10.2",
-    "typescript": "^5.7.2",
-    "tsx": "^4.19.2"
-  }
+    "@types/prompts": "^2.4.9",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/evaldeck/evaldeck.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/evaldeck/evaldeck/issues"
+  },
+  "homepage": "https://evaldeck.dev",
+  "license": "MIT"
 }

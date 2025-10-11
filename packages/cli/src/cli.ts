@@ -32,6 +32,7 @@ program
   .option('-o, --output <path>', 'Output path for scan results', 'evaldeck/scan-results.json')
   .option('-s, --semantic', 'Enable LLM-powered semantic analysis (slower but more accurate)')
   .option('-l, --llm', 'Generate scenarios using LLM (better quality, slower)')
+  .option('-i, --interactive', 'Interactively select which prompts to include')
   .action(scanCommand);
 
 program

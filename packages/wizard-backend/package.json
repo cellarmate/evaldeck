@@ -3,6 +3,9 @@
   "version": "0.5.0",
   "type": "module",
   "main": "./dist/server.js",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx watch src/server.ts",
@@ -22,5 +25,15 @@
     "@types/node": "^22.10.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/evaldeck/evaldeck.git",
+    "directory": "packages/wizard-backend"
+  },
+  "bugs": {
+    "url": "https://github.com/evaldeck/evaldeck/issues"
+  },
+  "homepage": "https://evaldeck.dev",
+  "license": "MIT"
 }

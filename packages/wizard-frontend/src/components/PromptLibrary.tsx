@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { MessageSquare, Search, Play, FileCode, Tag, Sparkles } from 'lucide-react';
+import { MessageSquare, Search, Play, FileCode, Sparkles, Copy, Save, Wrench } from 'lucide-react';
 import { PromptPlayground } from './PromptPlayground';
+import { useStore } from '../store';
+import type { PromptMetadata as StorePromptMetadata } from '../types';
 
 interface DynamicVariable {
   placeholder: string;
@@ -26,15 +28,27 @@ interface PromptMetadata {
 }
 
 export function PromptLibrary() {
+  const { tools, updatePrompt, createPromptVariant } = useStore();
   const [prompts, setPrompts] = useState<PromptMetadata[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPrompt, setSelectedPrompt] = useState<PromptMetadata | null>(null);
   const [showPlayground, setShowPlayground] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [editedTools, setEditedTools] = useState<string[]>([]);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [showVariantDialog, setShowVariantDialog] = useState(false);
+  const [variantName, setVariantName] = useState('');
 
   useEffect(() => {
     fetchPrompts();
   }, []);
+
+  useEffect(() => {
+    if (selectedPrompt) {
+      setEditedTools(selectedPrompt.requiredTools || []);
+    }
+  }, [selectedPrompt]);
 
   const fetchPrompts = async () => {
     try {
@@ -45,6 +59,61 @@ export function PromptLibrary() {
       console.error('Failed to fetch prompts:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const toggleTool = (toolName: string) => {
+    if (editedTools.includes(toolName)) {
+      setEditedTools(editedTools.filter(t => t !== toolName));
+    } else {
+      setEditedTools([...editedTools, toolName]);
+    }
+  };
+
+  const handleSaveTools = async () => {
+    if (!selectedPrompt) return;
+
+    setSaveStatus('saving');
+    try {
+      const updatedPrompt: StorePromptMetadata = {
+        ...selectedPrompt,
+        type: selectedPrompt.type as 'template' | 'system' | 'function',
+        requiredTools: editedTools,
+      };
+
+      await updatePrompt(updatedPrompt);
+
+      // Update local state
+      setSelectedPrompt({
+        ...selectedPrompt,
+        requiredTools: editedTools,
+      });
+
+      await fetchPrompts();
+      setSaveStatus('saved');
+      setEditMode(false);
+      setTimeout(() => setSaveStatus('idle'), 2000);
+    } catch (error) {
+      console.error('Failed to save tools:', error);
+      setSaveStatus('idle');
+    }
+  };
+
+  const handleCreateVariant = async () => {
+    if (!selectedPrompt || !variantName.trim()) return;
+
+    try {
+      const promptToVariant: StorePromptMetadata = {
+        ...selectedPrompt,
+        type: selectedPrompt.type as 'template' | 'system' | 'function',
+      };
+
+      await createPromptVariant(promptToVariant, variantName);
+      setShowVariantDialog(false);
+      setVariantName('');
+      await fetchPrompts();
+    } catch (error) {
+      console.error('Failed to create variant:', error);
     }
   };
 
@@ -155,13 +224,22 @@ export function PromptLibrary() {
                   <h1 className="text-3xl font-bold text-white">
                     {selectedPrompt.contextHints?.exportName || 'Prompt'}
                   </h1>
-                  <button
-                    onClick={() => setShowPlayground(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-600 text-white rounded-lg hover:shadow-lg hover:shadow-violet-500/50 transition-all font-medium"
-                  >
-                    <Play size={18} />
-                    Test Prompt
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setShowVariantDialog(true)}
+                      className="flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-all font-medium"
+                    >
+                      <Copy size={18} />
+                      Create Variant
+                    </button>
+                    <button
+                      onClick={() => setShowPlayground(true)}
+                      className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-600 text-white rounded-lg hover:shadow-lg hover:shadow-violet-500/50 transition-all font-medium"
+                    >
+                      <Play size={18} />
+                      Test Prompt
+                    </button>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                   <FileCode size={16} />
@@ -223,25 +301,86 @@ export function PromptLibrary() {
                 </div>
               )}
 
-              {/* Required Tools */}
-              {selectedPrompt.requiredTools && selectedPrompt.requiredTools.length > 0 && (
-                <div className="mb-6">
-                  <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
-                    <Tag size={18} className="text-blue-400" />
-                    Required Tools ({selectedPrompt.requiredTools.length})
+              {/* Tool Association */}
+              <div className="mb-6 p-6 bg-blue-900/10 border border-blue-500/30 rounded-lg">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-white flex items-center gap-2">
+                    <Wrench size={18} className="text-blue-400" />
+                    Associated Tools ({editMode ? editedTools.length : (selectedPrompt.requiredTools?.length || 0)})
                   </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedPrompt.requiredTools.map((tool, idx) => (
-                      <div
-                        key={idx}
-                        className="px-3 py-1.5 bg-blue-500/20 border border-blue-500/30 rounded-lg text-sm text-blue-300 font-mono"
+                  <div className="flex gap-2">
+                    {editMode ? (
+                      <>
+                        <button
+                          onClick={() => {
+                            setEditMode(false);
+                            setEditedTools(selectedPrompt.requiredTools || []);
+                          }}
+                          className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm transition-all"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={handleSaveTools}
+                          disabled={saveStatus === 'saving'}
+                          className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm transition-all disabled:opacity-50"
+                        >
+                          <Save size={14} />
+                          {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved!' : 'Save'}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => setEditMode(true)}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm transition-all"
                       >
-                        {tool}
-                      </div>
-                    ))}
+                        Edit Tools
+                      </button>
+                    )}
                   </div>
                 </div>
-              )}
+
+                {editMode ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {Array.from(new Map(tools.map(tool => [tool.name, tool])).values()).map((tool) => {
+                      const isSelected = editedTools.includes(tool.name);
+                      return (
+                        <label
+                          key={tool.name}
+                          className={`flex items-center gap-2 px-3 py-2 rounded cursor-pointer transition-all ${
+                            isSelected
+                              ? 'bg-blue-500/30 border border-blue-500/50 text-blue-200'
+                              : 'bg-slate-800/50 border border-slate-600 text-slate-300 hover:bg-slate-700/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleTool(tool.name)}
+                            className="w-4 h-4 rounded border-slate-600"
+                          />
+                          <span className="text-sm font-mono truncate">{tool.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {(selectedPrompt.requiredTools && selectedPrompt.requiredTools.length > 0) ? (
+                      selectedPrompt.requiredTools.map((tool, idx) => (
+                        <div
+                          key={idx}
+                          className="px-3 py-1.5 bg-blue-500/20 border border-blue-500/30 rounded-lg text-sm text-blue-300 font-mono"
+                        >
+                          {tool}
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-sm text-slate-400 italic">No tools associated</div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Prompt Content */}
               <div className="mb-6">
@@ -290,6 +429,48 @@ export function PromptLibrary() {
           prompt={selectedPrompt}
           onClose={() => setShowPlayground(false)}
         />
+      )}
+
+      {/* Create Variant Dialog */}
+      {showVariantDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-800 border border-violet-500/30 rounded-lg p-6 max-w-md w-full">
+            <h2 className="text-xl font-bold text-white mb-4">Create Prompt Variant</h2>
+            <p className="text-sm text-slate-400 mb-4">
+              Create a new version of "{selectedPrompt?.contextHints?.exportName}" for testing tweaks.
+            </p>
+            <input
+              type="text"
+              value={variantName}
+              onChange={(e) => setVariantName(e.target.value)}
+              placeholder="Variant name (e.g., 'v2', 'experimental')"
+              className="w-full px-4 py-2 bg-slate-900 border border-violet-500/20 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-violet-500/50 mb-4"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && variantName.trim()) {
+                  handleCreateVariant();
+                }
+              }}
+            />
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => {
+                  setShowVariantDialog(false);
+                  setVariantName('');
+                }}
+                className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCreateVariant}
+                disabled={!variantName.trim()}
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Create Variant
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

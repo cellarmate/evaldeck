@@ -251,13 +251,32 @@ async function loadScenarios(datasetRoots: string[], suite: string): Promise<Sce
 
           // Load fixtures if specified
           if (scenario.metadata?.fixturesPath) {
-            try {
-              console.log(`[Loader] Loading fixtures from ${scenario.metadata.fixturesPath}`);
-              const fixturesContent = await fs.readFile(scenario.metadata.fixturesPath, 'utf-8');
-              scenario.fixtures = JSON.parse(fixturesContent);
-              console.log(`[Loader] Successfully loaded fixtures with keys:`, Object.keys(scenario.fixtures));
-            } catch (error) {
-              console.warn(`Warning: Could not load fixtures from ${scenario.metadata.fixturesPath}:`, error instanceof Error ? error.message : String(error));
+            const attemptedPaths: string[] = [];
+            const addCandidate = (candidate: string | undefined) => {
+              if (!candidate) return;
+              if (!attemptedPaths.includes(candidate)) attemptedPaths.push(candidate);
+            };
+
+            if (path.isAbsolute(scenario.metadata.fixturesPath)) {
+              addCandidate(scenario.metadata.fixturesPath);
+            } else {
+              const scenarioFilePath = path.join(suitePath, file);
+              addCandidate(path.resolve(path.dirname(scenarioFilePath), scenario.metadata.fixturesPath));
+              addCandidate(path.resolve(root, scenario.metadata.fixturesPath));
+            }
+
+            addCandidate(path.join(root, 'fixtures.json'));
+
+            for (const candidate of attemptedPaths) {
+              try {
+                console.log(`[Loader] Loading fixtures from ${candidate}`);
+                const fixturesContent = await fs.readFile(candidate, 'utf-8');
+                scenario.fixtures = JSON.parse(fixturesContent);
+                console.log(`[Loader] Successfully loaded fixtures with keys:`, Object.keys(scenario.fixtures));
+                break;
+              } catch (error) {
+                console.warn(`Warning: Could not load fixtures from ${candidate}:`, error instanceof Error ? error.message : String(error));
+              }
             }
           }
 

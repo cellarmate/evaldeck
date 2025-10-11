@@ -20,6 +20,43 @@ const PORT = process.env.PORT || 3456;
 app.use(cors());
 app.use(express.json());
 
+function createPromptSelectionIdFactory() {
+  const perPathCounters = new Map<string, number>();
+
+  return (prompt: any): string => {
+    const nameHint = prompt?.contextHints?.variableName || prompt?.contextHints?.exportName;
+
+    if (nameHint && String(nameHint).trim().length > 0) {
+      return `${prompt.path}::${nameHint}`;
+    }
+
+    const currentIndex = perPathCounters.get(prompt.path) ?? 0;
+    perPathCounters.set(prompt.path, currentIndex + 1);
+    return `${prompt.path}::idx-${currentIndex}`;
+  };
+}
+
+function assignPromptSelectionIds(prompts: any[]): string[] {
+  const generateId = createPromptSelectionIdFactory();
+  return prompts.map((prompt: any) => generateId(prompt));
+}
+
+function ensurePromptSelectionIds(prompts: any[]): string[] {
+  const existingIds = prompts.map((prompt: any) => prompt?.selectionId).filter((id: any) => typeof id === 'string');
+  if (existingIds.length === prompts.length) {
+    return existingIds;
+  }
+
+  const regenerated = assignPromptSelectionIds(prompts);
+  for (let i = 0; i < prompts.length; i += 1) {
+    if (typeof prompts[i]?.selectionId !== 'string') {
+      prompts[i].selectionId = regenerated[i];
+    }
+  }
+
+  return prompts.map((prompt: any) => prompt.selectionId);
+}
+
 // Get project root (where evaldeck was initialized)
 const projectRoot = process.cwd();
 const evaldeckPath = path.join(projectRoot, 'evaldeck');
@@ -252,11 +289,12 @@ app.get('/api/results/:run/:scenarioId', async (req, res) => {
 // POST /api/run - Run scenarios
 app.post('/api/run', async (req, res) => {
   try {
-    const { scenarioIds, model, judgeProvider, judgeModel } = req.body as {
+    const { scenarioIds, model, judgeProvider, judgeModel, fixturesPosition } = req.body as {
       scenarioIds: string[];
       model?: string;
       judgeProvider?: JudgeProvider;
       judgeModel?: string;
+      fixturesPosition?: 'before' | 'after';
     };
 
     if (!Array.isArray(scenarioIds) || scenarioIds.length === 0) {
@@ -267,8 +305,8 @@ app.post('/api/run', async (req, res) => {
     console.log(`  Model: ${model}`);
     console.log(`  Judge: ${judgeProvider}/${judgeModel}`);
 
-    // Load scenarios
-    const scenarios: Scenario[] = [];
+    // Load scenarios with file path tracking for fixture resolution
+    const scenarios: Array<Scenario & { __filePath?: string }> = [];
     for (const scenarioId of scenarioIds) {
       const located = await findScenarioFile(evaldeckPath, scenarioId);
       if (!located) {
@@ -280,7 +318,8 @@ app.post('/api/run', async (req, res) => {
         const content = await fs.readFile(located.filePath, 'utf-8');
         const parsed = ScenarioSchema.safeParse(JSON.parse(content));
         if (parsed.success) {
-          scenarios.push(parsed.data);
+          // Attach file path for relative fixture resolution
+          scenarios.push({ ...parsed.data, __filePath: located.filePath });
         } else {
           console.warn(`Scenario ${scenarioId} invalid: ${parsed.error.message}`);
         }
@@ -321,15 +360,39 @@ app.post('/api/run', async (req, res) => {
       // Load fixtures if specified
       let scenarioFixtures: Record<string, any> | undefined;
       if (scenario.metadata?.fixturesPath) {
-        try {
-          console.log(`[Wizard] Loading fixtures from ${scenario.metadata.fixturesPath}`);
-          const fixturesContent = await fs.readFile(scenario.metadata.fixturesPath, 'utf-8');
-          scenarioFixtures = JSON.parse(fixturesContent);
-          if (scenarioFixtures) {
-            console.log(`[Wizard] Successfully loaded fixtures with keys:`, Object.keys(scenarioFixtures));
+        const attemptedPaths: string[] = [];
+        const addCandidate = (candidate: string | undefined) => {
+          if (!candidate) return;
+          if (!attemptedPaths.includes(candidate)) {
+            attemptedPaths.push(candidate);
           }
-        } catch (error) {
-          console.warn(`Warning: Could not load fixtures from ${scenario.metadata.fixturesPath}:`, error instanceof Error ? error.message : String(error));
+        };
+
+        if (path.isAbsolute(scenario.metadata.fixturesPath)) {
+          addCandidate(scenario.metadata.fixturesPath);
+        } else {
+          if (scenario.__filePath) {
+            const scenarioDir = path.dirname(scenario.__filePath);
+            addCandidate(path.resolve(scenarioDir, scenario.metadata.fixturesPath));
+          }
+
+          addCandidate(path.resolve(evaldeckPath, scenario.metadata.fixturesPath));
+        }
+
+        addCandidate(path.join(evaldeckPath, 'fixtures.json'));
+
+        for (const candidate of attemptedPaths) {
+          try {
+            console.log(`[Wizard] Loading fixtures from ${candidate}`);
+            const fixturesContent = await fs.readFile(candidate, 'utf-8');
+            scenarioFixtures = JSON.parse(fixturesContent);
+            if (scenarioFixtures) {
+              console.log(`[Wizard] Successfully loaded fixtures with keys:`, Object.keys(scenarioFixtures));
+            }
+            break;
+          } catch (error) {
+            console.warn(`Warning: Could not load fixtures from ${candidate}:`, error instanceof Error ? error.message : String(error));
+          }
         }
       }
 
@@ -347,6 +410,7 @@ app.post('/api/run', async (req, res) => {
         systemPrompt,
         judgeProvider: judgeProvider || 'openai',
         judgeModel: judgeModel || 'gpt-4o',
+        fixturesPosition: fixturesPosition || 'after',
       });
 
       const result = await scenarioRunner.run(scenario, scenarioFixtures);
@@ -398,6 +462,318 @@ app.post('/api/run', async (req, res) => {
   } catch (error) {
     console.error('Failed to run scenarios:', error);
     res.status(500).json({ error: 'Failed to start run', details: String(error) });
+  }
+});
+
+// ============================================================================
+// Scanner API
+// ============================================================================
+
+// Store active scan sessions
+const scanSessions = new Map<string, any>();
+
+// POST /api/scan/start - Start scan and pause at prompt selection
+app.post('/api/scan/start', async (req, res) => {
+  try {
+    const {
+      projectPath,
+      outputDir = './evaldeck',
+      includePatterns = ['src/**/*.ts', 'src/**/*.tsx'],
+      excludePatterns = ['**/*.test.ts', '**/*.spec.ts', '**/node_modules/**'],
+      generateFixtures = true,
+      aiEnhancement = true,
+    } = req.body;
+
+    // Set response headers for Server-Sent Events
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+
+    const sendLog = (message: string) => {
+      res.write(`data: ${message}\n\n`);
+    };
+
+    sendLog('🔍 Initializing scanner...');
+
+    // Dynamically import the scanner
+    const scannerModule = await import('@evaldeck/core');
+    const { UltimateScanner } = scannerModule;
+
+    const targetPath = projectPath || process.cwd();
+    const resolvedOutputDir = path.isAbsolute(outputDir)
+      ? outputDir
+      : path.join(targetPath, outputDir);
+
+    sendLog(`📁 Target: ${targetPath}`);
+    sendLog(`📂 Output: ${resolvedOutputDir}`);
+    sendLog('');
+
+    // Create scanner instance
+    const scanner = new UltimateScanner({
+      rootDir: targetPath,
+      outputDir: resolvedOutputDir,
+      verbose: true,
+      interactive: false, // Non-interactive mode for API
+    });
+
+    // Monkey-patch console.log to capture scanner output
+    const originalLog = console.log;
+    console.log = (...args: any[]) => {
+      const message = args.map(arg => String(arg)).join(' ');
+      sendLog(message);
+      originalLog(...args);
+    };
+
+    try {
+      sendLog('🚀 Starting scan with interactive prompt selection...');
+      sendLog('');
+
+      // Create custom scanner with prompt selection callback
+      const customScanner = new UltimateScanner({
+        rootDir: targetPath,
+        outputDir: resolvedOutputDir,
+        verbose: true,
+        interactive: true, // Enable interactive mode
+      });
+
+      // Override the interactive prompt selection to send prompts to UI
+      const originalInteractive = (customScanner as any).interactivePromptSelection;
+      let sessionId = '';
+
+      (customScanner as any).interactivePromptSelection = async function() {
+        const prompts = (this as any).prompts || [];
+        const promptSelectionIds = assignPromptSelectionIds(prompts);
+        const promptsWithIds = prompts.map((p: any, index: number) => ({
+          ...p,
+          selectionId: promptSelectionIds[index],
+        }));
+
+        // Generate session ID
+        sessionId = `scan_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+        // Store scanner state for continuation
+        scanSessions.set(sessionId, {
+          scanner: customScanner,
+          originalLog,
+          targetPath,
+          resolvedOutputDir,
+          prompts: promptsWithIds,
+          promptSelectionIds,
+        });
+
+        sendLog('');
+        sendLog(`✨ Discovered ${prompts.length} prompts!`);
+
+        // Send session ID
+        res.write(`data: [SESSION]${sessionId}\n\n`);
+
+        // Sanitize prompts before sending (truncate content to avoid JSON issues)
+        const sanitizedPrompts = promptsWithIds.map((p: any) => ({
+          ...p,
+          content: p.content ? p.content.slice(0, 500) : undefined, // Truncate long content
+          rawContent: undefined, // Remove raw content to reduce size
+        }));
+
+        // Send discovered prompts
+        try {
+          res.write(`data: [PROMPTS]${JSON.stringify(sanitizedPrompts)}\n\n`);
+        } catch (jsonError) {
+          sendLog(`❌ Error serializing prompts: ${jsonError}`);
+          res.write(`data: [ERROR]Failed to serialize prompts\n\n`);
+          res.end();
+          return new Promise(() => {});
+        }
+
+        // End response - wait for user to continue
+        res.end();
+
+        // Return a promise that never resolves - will be continued in /api/scan/continue
+        return new Promise(() => {});
+      };
+
+      // Run the scan - it will pause at prompt selection
+      await customScanner.scan();
+    } catch (error) {
+      sendLog('');
+      sendLog(`[ERROR]${error}`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+    } finally {
+      // Restore console.log
+      console.log = originalLog;
+    }
+  } catch (error) {
+    console.error('Failed to start scan:', error);
+    res.status(500).json({ error: 'Failed to start scan', details: String(error) });
+  }
+});
+
+// POST /api/scan/continue - Continue scan with selected prompts
+app.post('/api/scan/continue', async (req, res) => {
+  try {
+    const { sessionId, selectedPromptIds, selectedPrompts } = req.body;
+
+    if (!sessionId || !scanSessions.has(sessionId)) {
+      return res.status(400).json({ error: 'Invalid or expired session' });
+    }
+
+    const selectionArray = Array.isArray(selectedPromptIds)
+      ? selectedPromptIds
+      : Array.isArray(selectedPrompts)
+        ? selectedPrompts
+        : [];
+    const selectedIds = selectionArray.filter((value: unknown): value is string => typeof value === 'string');
+    const selectedIdSet = new Set(selectedIds);
+
+    // Set response headers for Server-Sent Events
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+
+    const sendLog = (message: string) => {
+      res.write(`data: ${message}\n\n`);
+    };
+
+    const session = scanSessions.get(sessionId)!;
+    const scanner = session.scanner;
+
+    // Filter prompts based on selection
+    const allPrompts = (scanner as any).prompts || [];
+    const allPromptIds = ensurePromptSelectionIds(allPrompts);
+
+    console.log('[DEBUG] Selected prompt IDs from frontend:', Array.from(selectedIdSet));
+    console.log('[DEBUG] Available prompt IDs:', allPromptIds);
+
+    const isPromptSelected = (promptId: string | undefined, promptPath: string) => {
+      if (selectedIdSet.size === 0) {
+        return true;
+      }
+
+      if (promptId && selectedIdSet.has(promptId)) {
+        return true;
+      }
+
+      if (selectedIdSet.has(promptPath)) {
+        return true;
+      }
+
+      return false;
+    };
+
+    (scanner as any).prompts = allPrompts.filter((p: any, index: number) => {
+      const promptId = allPromptIds[index];
+      const matches = isPromptSelected(promptId, p.path);
+      if (!matches) {
+        console.log(`[DEBUG] Removing prompt ${promptId} (${p.path})`);
+      }
+      return matches;
+    });
+    console.log('[DEBUG] Filtered prompts count:', (scanner as any).prompts.length);
+
+    // Monkey-patch console.log again
+    const originalLog = session.originalLog;
+    console.log = (...args: any[]) => {
+      const message = args.map(arg => String(arg)).join(' ');
+      sendLog(message);
+      originalLog(...args);
+    };
+
+    try {
+      sendLog('🔗 Continuing with selected prompts...');
+
+      // Dynamically import scanner again
+      const scannerModule2 = await import('@evaldeck/core');
+      const { UltimateScanner: UltimateScanner2 } = scannerModule2;
+
+      // Create new scanner with selected prompts
+      const newScanner = new UltimateScanner2({
+        rootDir: session.targetPath,
+        outputDir: session.resolvedOutputDir,
+        verbose: true,
+        interactive: false,
+      });
+
+      // Restore prompts and other state from first phase
+      const sessionPromptIds = Array.isArray(session.promptSelectionIds)
+        ? session.promptSelectionIds
+        : ensurePromptSelectionIds(session.prompts);
+
+      console.log('[DEBUG] Session prompts before filter:', sessionPromptIds.map((id: string, idx: number) => ({ id, path: session.prompts[idx]?.path })));
+      console.log('[DEBUG] Selected prompt IDs from frontend:', Array.from(selectedIdSet));
+
+      const selectedSessionPrompts: any[] = [];
+      const selectedSessionPromptIds: string[] = [];
+
+      session.prompts.forEach((p: any, index: number) => {
+        const promptId = sessionPromptIds[index];
+        const isSelected = isPromptSelected(promptId, p.path);
+        console.log(`[DEBUG] Checking prompt ${promptId} (${p.path}): ${isSelected ? 'SELECTED' : 'SKIPPED'}`);
+        if (isSelected) {
+          selectedSessionPrompts.push(p);
+          selectedSessionPromptIds.push(promptId);
+        }
+      });
+
+      (newScanner as any).prompts = selectedSessionPrompts;
+      session.prompts = selectedSessionPrompts;
+      session.promptSelectionIds = selectedSessionPromptIds;
+
+      (newScanner as any).tools = (scanner as any).tools || [];
+      (newScanner as any).contextBuilders = (scanner as any).contextBuilders || [];
+
+      sendLog(`Selected ${(newScanner as any).prompts.length} prompts`);
+      sendLog('');
+
+      // Continue with remaining phases
+      sendLog('🔗 Mapping prompt-tool connections...');
+      await (newScanner as any).mapPromptToolConnections();
+
+      sendLog('\n🏗️  PHASE 2: FIXTURE GENERATION');
+      const fixtures = await (newScanner as any).generateFixtures();
+
+      sendLog('\n📝 PHASE 3: SCENARIO GENERATION');
+      await (newScanner as any).generateScenarios(fixtures);
+
+      if (typeof (newScanner as any).validateSetup === 'function') {
+        sendLog('\n🧪 Validating generated setup...');
+        await (newScanner as any).validateSetup(fixtures);
+      }
+
+      sendLog('\n💾 PHASE 4: SAVING RESULTS');
+      const scanResult: ScanResult = {
+        prompts: (newScanner as any).prompts || [],
+        tools: (newScanner as any).tools || [],
+        contextBuilders: (newScanner as any).contextBuilders || [],
+        fixtures: [],
+      };
+      if (typeof (newScanner as any).saveResults === 'function') {
+        await (newScanner as any).saveResults(scanResult);
+      } else {
+        sendLog('⚠️  Unable to persist scan results (missing saveResults method).');
+      }
+
+      sendLog('');
+      sendLog('✅ Scan completed successfully!');
+      sendLog(`📊 Results saved to ${session.resolvedOutputDir}`);
+
+      res.write('data: [DONE]\n\n');
+      res.end();
+
+      // Cleanup session
+      scanSessions.delete(sessionId);
+    } catch (error) {
+      sendLog('');
+      sendLog(`[ERROR]${error}`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+      scanSessions.delete(sessionId);
+    } finally {
+      // Restore console.log
+      console.log = originalLog;
+    }
+  } catch (error) {
+    console.error('Failed to continue scan:', error);
+    res.status(500).json({ error: 'Failed to continue scan', details: String(error) });
   }
 });
 

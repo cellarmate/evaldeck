@@ -112,7 +112,12 @@ export class RepoScanner {
 
     console.log(`✅ Found ${prompts.length} prompts, ${tools.length} tools, ${fixtures.length} fixtures`);
 
-    return { prompts, tools, fixtures };
+    return {
+      prompts,
+      tools,
+      contextBuilders: [],
+      fixtures
+    };
   }
 
   private async findFiles(): Promise<string[]> {

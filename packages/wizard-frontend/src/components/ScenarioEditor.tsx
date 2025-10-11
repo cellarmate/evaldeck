@@ -1,16 +1,48 @@
 import { useStore } from '../store';
 import { useState, useEffect, useMemo } from 'react';
-import { Save, PlayCircle, Plus, Trash2, MessageSquare, Settings, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Save, PlayCircle, Plus, Trash2, MessageSquare, Settings, CheckCircle2, AlertCircle, Database } from 'lucide-react';
 import type { Turn, UserTurn, AssistantExpectedTurn, Action, ToolMetadata, ScanResult } from '../types';
 
+// Comprehensive model list - Updated with 2025 models
+const AI_MODELS = [
+  // OpenAI
+  { value: 'gpt-5', label: 'GPT-5', provider: 'OpenAI' },
+  { value: 'gpt-5-mini', label: 'GPT-5 Mini', provider: 'OpenAI' },
+  { value: 'gpt-5-nano', label: 'GPT-5 Nano', provider: 'OpenAI' },
+  { value: 'gpt-4-1', label: 'GPT-4.1', provider: 'OpenAI' },
+  { value: 'gpt-4-1-mini', label: 'GPT-4.1 Mini', provider: 'OpenAI' },
+  { value: 'gpt-4o', label: 'GPT-4o', provider: 'OpenAI' },
+  { value: 'gpt-4o-mini', label: 'GPT-4o Mini', provider: 'OpenAI' },
+  { value: 'o3', label: 'o3', provider: 'OpenAI' },
+  { value: 'o3-mini', label: 'o3 Mini', provider: 'OpenAI' },
+  { value: 'o3-pro', label: 'o3 Pro', provider: 'OpenAI' },
+  { value: 'o1', label: 'o1', provider: 'OpenAI' },
+  { value: 'o1-mini', label: 'o1 Mini', provider: 'OpenAI' },
+  { value: 'o1-pro', label: 'o1 Pro', provider: 'OpenAI' },
+
+  // Anthropic
+  { value: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5', provider: 'Anthropic' },
+  { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4', provider: 'Anthropic' },
+  { value: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1', provider: 'Anthropic' },
+  { value: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet', provider: 'Anthropic' },
+  { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet', provider: 'Anthropic' },
+  { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku', provider: 'Anthropic' },
+
+  // Google
+  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', provider: 'Google' },
+  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', provider: 'Google' },
+  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', provider: 'Google' },
+  { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro', provider: 'Google' },
+  { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash', provider: 'Google' },
+];
+
 export function ScenarioEditor() {
-  const { selectedScenario, scenarios, results, updateScenario, runScenario, conversationModel } = useStore();
+  const { selectedScenario, scenarios, results, updateScenario, runScenario, fixtures } = useStore();
   const [editedScenario, setEditedScenario] = useState(selectedScenario);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [runStatus, setRunStatus] = useState<'idle' | 'running' | 'complete'>('idle');
   const [scanResults, setScanResults] = useState<ScanResult | null>(null);
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
-  const [selectedModel, setSelectedModel] = useState<string>(conversationModel);
   const suiteOptions = Array.from(new Set(scenarios.map(s => s.suite))).sort();
 
   const latestJudge = useMemo(() => {
@@ -50,31 +82,38 @@ export function ScenarioEditor() {
     return scanResults.prompts.find(p => getPromptId(p) === id);
   };
 
-  // Get available tools based on selected prompt
+  // Get available tools based on selected prompt (sorted alphabetically)
   const availableTools = useMemo(() => {
     if (!scanResults) return [];
+
+    let tools = scanResults.tools;
 
     // If a prompt is selected, filter tools to those associated with it
     if (selectedPromptId) {
       const prompt = findPromptById(selectedPromptId);
       if (prompt && prompt.requiredTools && prompt.requiredTools.length > 0) {
-        // Return tools that match the prompt's required tools
-        return scanResults.tools.filter(t => prompt.requiredTools!.includes(t.name));
+        tools = scanResults.tools.filter(t => prompt.requiredTools!.includes(t.name));
       }
     }
 
-    // No prompt selected or no tools associated - return all tools
-    return scanResults.tools;
+    // Sort alphabetically by name
+    return tools.sort((a, b) => a.name.localeCompare(b.name));
   }, [scanResults, selectedPromptId]);
 
   // Sync editedScenario when selectedScenario changes
   useEffect(() => {
     if (selectedScenario) {
+      // Default all fixtures to selected if none are set
+      const defaultFixtures = selectedScenario.metadata?.selectedFixtures || fixtures.map(f => f.name);
+
       setEditedScenario({
         ...selectedScenario,
         suite: selectedScenario.suite || 'custom',
         metadata: {
           ...selectedScenario.metadata,
+          testModel: selectedScenario.metadata?.testModel || 'gpt-4o',
+          selectedFixtures: defaultFixtures,
+          fixturesPosition: selectedScenario.metadata?.fixturesPosition || 'before',
         },
       });
       // Set selected prompt from scenario metadata
@@ -84,12 +123,7 @@ export function ScenarioEditor() {
       setSelectedPromptId(null);
     }
     setSaveStatus('idle');
-  }, [selectedScenario]);
-
-  // Update selected model when conversationModel changes
-  useEffect(() => {
-    setSelectedModel(conversationModel);
-  }, [conversationModel]);
+  }, [selectedScenario, fixtures]);
 
   const handlePromptChange = (promptId: string) => {
     setSelectedPromptId(promptId || null);
@@ -98,7 +132,7 @@ export function ScenarioEditor() {
         ...editedScenario,
         metadata: {
           ...editedScenario.metadata,
-          promptId: promptId || undefined,
+          promptId: promptId,
         },
       });
     }
@@ -137,9 +171,12 @@ export function ScenarioEditor() {
   const handleRun = async () => {
     if (!editedScenario) return;
 
+    // Use the test model from metadata
+    const model = editedScenario.metadata?.testModel || 'gpt-4o';
+
     setRunStatus('running');
     try {
-      await runScenario(editedScenario.id, { model: selectedModel });
+      await runScenario(editedScenario.id, { model });
       setRunStatus('complete');
       setTimeout(() => setRunStatus('idle'), 3000);
     } catch (error) {
@@ -197,16 +234,95 @@ export function ScenarioEditor() {
     });
   };
 
+  const toggleFixture = (fixtureName: string) => {
+    if (!editedScenario) return;
+
+    const selectedFixtures = editedScenario.metadata?.selectedFixtures || [];
+    const newFixtures = selectedFixtures.includes(fixtureName)
+      ? selectedFixtures.filter(f => f !== fixtureName)
+      : [...selectedFixtures, fixtureName];
+
+    setEditedScenario({
+      ...editedScenario,
+      metadata: {
+        ...editedScenario.metadata,
+        selectedFixtures: newFixtures,
+      },
+    });
+  };
+
   return (
     <div className="flex-1 flex flex-col bg-slate-900">
       {/* Editor Header */}
       <div className="bg-slate-800 border-b border-slate-700 px-6 py-4">
-      <div className="flex items-center justify-between">
-          <div className="flex flex-col gap-2 max-w-xl">
+        <div className="flex items-start justify-between gap-6">
+          {/* Left Side - Config */}
+          <div className="flex flex-col gap-3 flex-1 max-w-2xl">
+            {/* Scenario ID and Suite */}
+            <div className="flex gap-2">
+              <input
+                className="flex-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
+                value={editedScenario?.id ?? ''}
+                onChange={(e) =>
+                  editedScenario && setEditedScenario({ ...editedScenario, id: e.target.value.trim() })
+                }
+                placeholder="scenario_id"
+              />
+              <select
+                className="px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
+                value={editedScenario?.suite ?? 'custom'}
+                onChange={(e) =>
+                  editedScenario && setEditedScenario({ ...editedScenario, suite: e.target.value })
+                }
+              >
+                {[editedScenario?.suite, ...suiteOptions]
+                  .filter(Boolean)
+                  .filter((value, index, arr) => arr.indexOf(value) === index)
+                  .map(option => (
+                    <option key={option} value={option as string}>
+                      {option}
+                    </option>
+                  ))}
+                <option value="custom">custom</option>
+              </select>
+            </div>
+
+            {/* Description */}
+            <textarea
+              className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
+              value={editedScenario?.description ?? ''}
+              onChange={(e) =>
+                editedScenario && setEditedScenario({ ...editedScenario, description: e.target.value })
+              }
+              placeholder="Scenario description"
+              rows={2}
+            />
+
+            {/* Tags */}
+            <input
+              className="px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
+              value={(editedScenario?.metadata?.tags ?? []).join(', ')}
+              onChange={(e) =>
+                editedScenario &&
+                  setEditedScenario({
+                    ...editedScenario,
+                    metadata: {
+                      ...editedScenario.metadata,
+                      tags: e.target.value
+                        .split(',')
+                        .map(tag => tag.trim())
+                        .filter(Boolean),
+                    },
+                  })
+              }
+              placeholder="tags (comma separated)"
+            />
+
             {/* Prompt Selection */}
             <div className="bg-violet-900/20 border border-violet-500/30 rounded-lg p-3">
               <label className="block text-xs font-medium text-violet-300 mb-2">
-                Test Prompt {selectedPromptId && scanResults && (
+                Test Prompt
+                {selectedPromptId && scanResults && (
                   <span className="ml-2 text-slate-400">
                     ({availableTools.length} tool{availableTools.length !== 1 ? 's' : ''} available)
                   </span>
@@ -232,75 +348,58 @@ export function ScenarioEditor() {
               </select>
             </div>
 
-            <input
-              className="px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
-              value={editedScenario?.id ?? ''}
-              onChange={(e) =>
-                editedScenario && setEditedScenario({ ...editedScenario, id: e.target.value.trim() })
-              }
-              placeholder="scenario_id"
-            />
-            <div className="flex gap-2">
-              <select
-                className="px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
-                value={editedScenario?.suite ?? 'custom'}
-                onChange={(e) =>
-                  editedScenario && setEditedScenario({ ...editedScenario, suite: e.target.value })
-                }
-              >
-                {[editedScenario?.suite, ...suiteOptions]
-                  .filter(Boolean)
-                  .filter((value, index, arr) => arr.indexOf(value) === index)
-                  .map(option => (
-                    <option key={option} value={option as string}>
-                      {option}
-                    </option>
-                  ))}
-                <option value="custom">custom</option>
-              </select>
-              <input
-                className="flex-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
-                value={editedScenario?.metadata?.difficulty ?? ''}
-                onChange={(e) =>
-                  editedScenario &&
-                    setEditedScenario({
-                      ...editedScenario,
-                      metadata: {
-                        ...editedScenario.metadata,
-                        difficulty: (e.target.value || undefined) as any,
-                      },
-                    })
-                }
-                placeholder="difficulty (easy | medium | hard)"
-              />
-            </div>
-            <textarea
-              className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
-              value={editedScenario?.description ?? ''}
-              onChange={(e) =>
-                editedScenario && setEditedScenario({ ...editedScenario, description: e.target.value })
-              }
-              placeholder="Scenario description"
-              rows={2}
-            />
-            <input
-              className="px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
-              value={(editedScenario?.metadata?.tags ?? []).join(', ')}
-              onChange={(e) =>
-                editedScenario &&
-                  setEditedScenario({
-                    ...editedScenario,
-                    metadata: {
-                      ...editedScenario.metadata,
-                      tags: e.target.value
-                        .split(',')
-                        .map(tag => tag.trim())
-                        .filter(Boolean),
-                    },
-                  })
-              }
-              placeholder="tags (comma separated)"
-            />
+            {/* Fixtures */}
+            {fixtures.length > 0 && (
+              <div className="bg-emerald-900/20 border border-emerald-500/30 rounded-lg p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="flex items-center gap-2 text-xs font-medium text-emerald-300">
+                    <Database size={14} />
+                    Fixtures ({editedScenario?.metadata?.selectedFixtures?.length || 0} selected)
+                  </label>
+                  <select
+                    className="px-2 py-1 bg-slate-900 border border-slate-600 rounded text-xs text-white focus:outline-none focus:border-emerald-500"
+                    value={editedScenario?.metadata?.fixturesPosition || 'before'}
+                    onChange={(e) =>
+                      editedScenario &&
+                        setEditedScenario({
+                          ...editedScenario,
+                          metadata: {
+                            ...editedScenario.metadata,
+                            fixturesPosition: e.target.value as 'before' | 'after',
+                          },
+                        })
+                    }
+                  >
+                    <option value="before">Attach Before Prompt</option>
+                    <option value="after">Attach After Prompt</option>
+                  </select>
+                </div>
+                <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto">
+                  {fixtures.map(fixture => {
+                    const isSelected = editedScenario?.metadata?.selectedFixtures?.includes(fixture.name) || false;
+                    return (
+                      <label
+                        key={fixture.name}
+                        className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-500/50'
+                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleFixture(fixture.name)}
+                          className="w-3 h-3"
+                        />
+                        {fixture.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {latestJudge && (
               <div className="px-3 py-2 bg-slate-900 border border-violet-500/40 rounded-lg text-xs text-slate-300 flex items-center justify-between">
                 <span>Last judge verdict: {latestJudge.passed ? '✅ pass' : '❌ fail'}</span>
@@ -309,7 +408,36 @@ export function ScenarioEditor() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2">
+          {/* Right Side - Actions */}
+          <div className="flex flex-col gap-3">
+            {/* Test Model */}
+            <div className="bg-violet-900/20 border border-violet-500/30 rounded-lg p-3">
+              <label className="block text-xs font-medium text-violet-300 mb-2">
+                Test Model
+              </label>
+              <select
+                className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
+                value={editedScenario?.metadata?.testModel || 'gpt-4o'}
+                onChange={(e) =>
+                  editedScenario &&
+                    setEditedScenario({
+                      ...editedScenario,
+                      metadata: {
+                        ...editedScenario.metadata,
+                        testModel: e.target.value,
+                      },
+                    })
+                }
+              >
+                {AI_MODELS.map(model => (
+                  <option key={model.value} value={model.value}>
+                    {model.label} ({model.provider})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Action Buttons */}
             <div className="flex gap-2">
               <button
                 onClick={handleSave}
@@ -347,22 +475,6 @@ export function ScenarioEditor() {
                 <PlayCircle size={18} />
                 {runStatus === 'running' ? 'Running...' : runStatus === 'complete' ? 'Complete!' : 'Run'}
               </button>
-            </div>
-
-            <div className="bg-violet-900/20 border border-violet-500/30 rounded-lg p-2">
-              <label className="block text-xs font-medium text-violet-300 mb-1">
-                Test Model
-              </label>
-              <select
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-violet-500"
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-              >
-                <option value="gpt-4o">gpt-4o</option>
-                <option value="gpt-4o-mini">gpt-4o-mini</option>
-                <option value="gpt-4-turbo">gpt-4-turbo</option>
-                <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
-              </select>
             </div>
           </div>
         </div>
@@ -459,8 +571,8 @@ function AssistantTurnEditor({
   const addAction = (type: 'tool_call' | 'expectation') => {
     const newAction: Action =
       type === 'tool_call'
-        ? { type: 'tool_call', tool: '', arguments: {} }
-        : { type: 'expectation', expectation: '' };
+        ? { type: 'tool_call', tool: '', arguments: {}, description: '' }
+        : { type: 'expectation', expectation: '', description: '' };
 
     onChange({
       ...turn,
@@ -524,7 +636,6 @@ function AssistantTurnEditor({
                   {availableTools.map((tool) => (
                     <option key={tool.name} value={tool.name}>
                       {tool.name}
-                      {tool.description && ` - ${tool.description.slice(0, 60)}${tool.description.length > 60 ? '...' : ''}`}
                     </option>
                   ))}
                 </select>
@@ -533,6 +644,15 @@ function AssistantTurnEditor({
                     {availableTools.find(t => t.name === action.tool)?.description}
                   </div>
                 )}
+                <input
+                  type="text"
+                  value={action.description || ''}
+                  onChange={(e) =>
+                    updateAction(index, { ...action, description: e.target.value })
+                  }
+                  placeholder="Description (optional)"
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded text-sm text-white placeholder-slate-400 focus:outline-none focus:border-violet-500"
+                />
                 <textarea
                   value={JSON.stringify(action.arguments, null, 2)}
                   onChange={(e) => {
@@ -549,15 +669,26 @@ function AssistantTurnEditor({
                 />
               </div>
             ) : (
-              <textarea
-                value={action.expectation}
-                onChange={(e) =>
-                  updateAction(index, { ...action, expectation: e.target.value })
-                }
-                placeholder="What should the assistant say or do?"
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded text-sm text-white placeholder-slate-400 focus:outline-none focus:border-primary-500"
-                rows={3}
-              />
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={action.description || ''}
+                  onChange={(e) =>
+                    updateAction(index, { ...action, description: e.target.value })
+                  }
+                  placeholder="Description (optional)"
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded text-sm text-white placeholder-slate-400 focus:outline-none focus:border-violet-500"
+                />
+                <textarea
+                  value={action.expectation}
+                  onChange={(e) =>
+                    updateAction(index, { ...action, expectation: e.target.value })
+                  }
+                  placeholder="What should the assistant say or do?"
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded text-sm text-white placeholder-slate-400 focus:outline-none focus:border-primary-500"
+                  rows={3}
+                />
+              </div>
             )}
           </div>
         ))}

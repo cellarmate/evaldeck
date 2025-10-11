@@ -150,6 +150,7 @@ export interface PromptContextHints {
   variableName?: string;      // Variable name if assigned to const/let
   usageCount?: number;        // How many times referenced
   relatedPrompts?: string[];  // Other prompts in same file
+  detectedTools?: string[];   // Tools referenced in the prompt
 }
 
 export interface ContextBuilderInfo {
@@ -183,9 +184,27 @@ export interface ToolMetadata {
   hasSchema?: boolean;               // Whether tool has a complete schema
 }
 
+export interface ContextBuilderMetadata {
+  path: string;
+  className?: string;
+  methods: {
+    name: string;
+    type: 'context_builder' | 'data_fetcher' | 'formatter';
+    dataReferences: string[];  // e.g., ["user", "cellar", "consumptions"]
+    returnType?: string;
+  }[];
+  dataDependencies: string[];  // All data sources this builder uses
+  outputStructure?: {
+    type: 'narrative' | 'structured' | 'cache-optimized' | 'mixed';
+    fields?: string[];
+  };
+  connectedPrompts?: string[];  // Prompts that use this context builder
+}
+
 export interface ScanResult {
   prompts: PromptMetadata[];
   tools: ToolMetadata[];
+  contextBuilders: ContextBuilderMetadata[];
   fixtures: string[];
 }
 

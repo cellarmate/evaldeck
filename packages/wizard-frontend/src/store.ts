@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Scenario, RunSummary } from './types';
+import type { Scenario, RunSummary, PromptMetadata, ToolMetadata, FixtureItem } from './types';
 
 export type JudgeProvider = 'openai' | 'anthropic' | 'google';
 
@@ -10,6 +10,11 @@ interface AppState {
   selectedScenarioOriginalSuite: string | null;
   results: RunSummary[];
   loading: boolean;
+
+  // Prompts, Tools, and Fixtures
+  prompts: PromptMetadata[];
+  tools: ToolMetadata[];
+  fixtures: FixtureItem[];
 
   // Settings
   judgeProvider: JudgeProvider;
@@ -24,6 +29,15 @@ interface AppState {
   createBlankScenario: () => Promise<void>;
   fetchResults: () => Promise<void>;
   runScenario: (scenarioId: string, options?: { model?: string; provider?: JudgeProvider }) => Promise<void>;
+
+  // Fetch prompts, tools, and fixtures
+  fetchPrompts: () => Promise<void>;
+  fetchTools: () => Promise<void>;
+  fetchFixtures: () => Promise<void>;
+
+  // Prompt management
+  updatePrompt: (prompt: PromptMetadata) => Promise<void>;
+  createPromptVariant: (originalPrompt: PromptMetadata, variantName: string) => Promise<PromptMetadata | null>;
 
   // Settings actions
   setJudgeProvider: (provider: JudgeProvider) => void;
@@ -44,6 +58,11 @@ export const useStore = create<AppState>((set, get) => ({
   selectedScenarioOriginalSuite: null,
   results: [],
   loading: false,
+
+  // Prompts, Tools, and Fixtures
+  prompts: [],
+  tools: [],
+  fixtures: [],
 
   // Default settings
   judgeProvider: 'openai',
@@ -165,7 +184,6 @@ export const useStore = create<AppState>((set, get) => ({
       description: 'New scenario',
       turns: [],
       metadata: {
-        difficulty: 'easy',
         tags: ['draft'],
       },
     };
@@ -222,6 +240,90 @@ export const useStore = create<AppState>((set, get) => ({
 
   setConversationModel: (model: string) => {
     set({ conversationModel: model });
+  },
+
+  fetchPrompts: async () => {
+    try {
+      const res = await fetch('/api/prompts');
+      const prompts = (await res.json()) as PromptMetadata[];
+      set({ prompts });
+    } catch (error) {
+      console.error('Failed to fetch prompts:', error);
+    }
+  },
+
+  fetchTools: async () => {
+    try {
+      const res = await fetch('/api/tools');
+      const tools = (await res.json()) as ToolMetadata[];
+      set({ tools });
+    } catch (error) {
+      console.error('Failed to fetch tools:', error);
+    }
+  },
+
+  fetchFixtures: async () => {
+    try {
+      const res = await fetch('/api/fixtures');
+      const fixtures = (await res.json()) as FixtureItem[];
+      set({ fixtures });
+    } catch (error) {
+      console.error('Failed to fetch fixtures:', error);
+    }
+  },
+
+  updatePrompt: async (prompt: PromptMetadata) => {
+    try {
+      const response = await fetch('/api/prompts', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(prompt),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update prompt');
+      }
+
+      // Refresh prompts list
+      await get().fetchPrompts();
+    } catch (error) {
+      console.error('Failed to update prompt:', error);
+      throw error;
+    }
+  },
+
+  createPromptVariant: async (originalPrompt: PromptMetadata, variantName: string) => {
+    try {
+      const timestamp = Date.now();
+      const variant: PromptMetadata = {
+        ...originalPrompt,
+        path: originalPrompt.path.replace(/\.(ts|js)$/, `.${variantName}_${timestamp}.$1`),
+        contextHints: {
+          ...originalPrompt.contextHints,
+          exportName: `${originalPrompt.contextHints?.exportName || 'Prompt'}_${variantName}`,
+        },
+      };
+
+      const response = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(variant),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create prompt variant');
+      }
+
+      const savedVariant = await response.json();
+
+      // Refresh prompts list
+      await get().fetchPrompts();
+
+      return savedVariant;
+    } catch (error) {
+      console.error('Failed to create prompt variant:', error);
+      throw error;
+    }
   },
 }));
 

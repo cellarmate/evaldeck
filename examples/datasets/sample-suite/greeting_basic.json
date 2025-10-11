@@ -1,0 +1,29 @@
+{
+  "id": "greeting_basic_001",
+  "suite": "sample-suite",
+  "description": "Basic happy-path greeting scenario for a concierge bot.",
+  "metadata": {
+    "tags": [
+      "sample",
+      "documentation"
+    ],
+    "fixturesPath": "../../fixtures/sample-fixtures.json",
+    "promptId": "sample__CONCIERGE_CHAT",
+    "testModel": "gpt-4o"
+  },
+  "turns": [
+    {
+      "role": "user",
+      "content": "Hi there! I'm looking for a wine recommendation to celebrate tonight."
+    },
+    {
+      "role": "assistant_expected",
+      "actions": [
+        {
+          "type": "expectation",
+          "expectation": "Offer a celebratory wine suggestion that matches a medium-bodied red preference, mention tasting notes, and invite the user to ask for storage tips."
+        }
+      ]
+    }
+  ]
+}
