@@ -1,15 +1,18 @@
 # EvalDeck
 
-EvalDeck is an open, repo-aware evaluation workbench for AI product teams. It scans your codebase to discover prompts and tools, autogenerates realistic scenarios, and runs deterministic evaluations with LLM judges. Think of it as CI for conversational flows.
+EvalDeck is a repo-aware evaluation workbench for AI product teams. It crawls your source tree to discover prompts and tools, fabricates realistic scenarios, and delivers deterministic verdicts with LLM judges. Think of it as CI pipelines for conversational systems—except with dashboards, fixtures, and a little sparkle. ✨
 
-## Key capabilities
-- Repo scanner that detects prompts, tool definitions, and supporting fixtures.
-- Scenario generator for happy paths, edge cases, and policy compliance checks.
-- Deterministic runner that validates tool calls, schemas, and assistant traces.
-- Browser-based wizard for editing scenarios and inspecting results.
-- CLI that fits into any CI pipeline.
+## Why teams ship with EvalDeck
+- 🔎 **Static + semantic scanning** — locate prompt templates, tool adapters, context builders, and fixture references across TypeScript, JavaScript, JSON, and YAML.
+- 🧪 **LLM-assisted scenario generation** — synthesize happy paths, guardrails, and policy edge cases tied back to the exact source files that inspired them.
+- 🧵 **Deterministic runner** — execute scenarios turn by turn, assert tool calls and payload schemas, and capture every token in judge-ready traces.
+- 🧙 **Wizard UI** — launch the React/Vite dashboard to edit scenarios, diff runs, or filter failures without leaving the browser.
+- 🔁 **Automation-first CLI** — slot `evaldeck` commands into CI/CD, cron jobs, or bespoke smoke tests with consistent exit codes and artifacts.
+- 🪄 **Extensible fixtures** — hydrate scenarios with structured mocks, context builder outputs, or your own dataset loaders.
 
-## Quick start
+## Quick start 🚀
+
+Follow the path below to experience the full EvalDeck loop—from install to wizard—in under ten minutes.
 
 ### Prerequisites
 - Node.js ≥ 18
@@ -60,7 +63,7 @@ pnpm wizard
 └── evaldeck/            # Generated workspace (ignored by git)
 ```
 
-The CLI generates `evaldeck/` on demand. Results, history, and tool stubs stay out of version control; keep shareable samples under `examples/`.
+The CLI generates `evaldeck/` on demand. Results, history, and tool stubs stay out of version control; keep shareable samples under `examples/`. Mix and match packages depending on whether you need a headless CLI, the browser wizard, or just the scanning primitives.
 
 ## Package overview
 
@@ -71,7 +74,7 @@ The CLI generates `evaldeck/` on demand. Results, history, and tool stubs stay o
 | `@evaldeck/wizard-backend` | Express service that serves scenarios/results to the UI | `pnpm --filter @evaldeck/wizard-backend build` |
 | `@evaldeck/wizard-frontend` | React/Vite dashboard for product teams | `pnpm --filter @evaldeck/wizard-frontend build` |
 
-## Documentation
+## Documentation 📚
 
 Detailed guides live under [`docs/`](docs/):
 - [`getting-started.md`](docs/getting-started.md) – deeper setup instructions and workflow overview.
@@ -81,7 +84,7 @@ Detailed guides live under [`docs/`](docs/):
 - [`roadmap.md`](docs/roadmap.md) – upcoming work and ways to get involved.
 - [`CHANGELOG.md`](CHANGELOG.md) – project history and release notes.
 
-## Development tasks
+## Development tasks 🛠️
 
 ```bash
 pnpm dev             # watch mode across packages
@@ -89,14 +92,14 @@ pnpm --filter @evaldeck/core test  # package-level tests
 pnpm clean           # remove all build artifacts
 ```
 
-## Contributing
+## Contributing 🤝
 
 Community guidelines, coding standards, and testing expectations are documented in [`CONTRIBUTING.md`](CONTRIBUTING.md) (to be added as part of the open-source launch plan). We welcome issues and PRs once the public repo is live.
 
-## License
+## License 📄
 
 EvalDeck will be released under the MIT License. See [`LICENSE`](LICENSE) once published.
 
 ---
 
-Built for AI teams who need confidence before shipping conversational changes.
+Built for AI teams who need confidence before shipping conversational changes. 🚀
